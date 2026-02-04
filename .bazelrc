@@ -1,0 +1,34 @@
+# Use Clang
+build --action_env=CC=clang
+build --action_env=CXX=clang++
+
+# C++20 standard
+build --cxxopt=-std=c++20
+build --host_cxxopt=-std=c++20
+
+# Warnings
+build --cxxopt=-Wall
+build --cxxopt=-Wextra
+build --cxxopt=-Wpedantic
+
+# Enable aligned allocation (required for aligned structs with make_unique)
+build --cxxopt=-faligned-allocation
+
+# Release optimizations
+build:release --copt=-O3
+build:release --copt=-march=native
+build:release --copt=-flto
+build:release --linkopt=-flto
+build:release --copt=-DNDEBUG
+
+# Debug
+build:debug --copt=-g
+build:debug --copt=-O0
+build:debug --copt=-fsanitize=address,undefined
+build:debug --linkopt=-fsanitize=address,undefined
+
+# macOS specific
+build --cxxopt=-Wno-unused-command-line-argument
+
+# Test configuration
+test --test_output=errors

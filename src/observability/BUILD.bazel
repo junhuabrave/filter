@@ -1,0 +1,22 @@
+package(default_visibility = ["//visibility:public"])
+
+# Prometheus HTTP server implementation
+cc_library(
+    name = "prometheus_server",
+    srcs = ["prometheus_server.cpp"],
+    hdrs = ["prometheus_server.h"],
+    strip_include_prefix = ".",
+    deps = ["//src:types"],
+)
+
+# Metrics collection implementation
+cc_library(
+    name = "metrics_collector",
+    srcs = ["metrics_collector.cpp"],
+    hdrs = ["metrics_collector.h"],
+    strip_include_prefix = ".",
+    deps = [
+        "//src:types",
+        ":prometheus_server",
+    ],
+)

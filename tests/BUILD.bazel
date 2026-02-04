@@ -1,0 +1,60 @@
+package(default_visibility = ["//visibility:public"])
+
+cc_test(
+    name = "test_spsc_queue",
+    srcs = ["test_spsc_queue.cpp"],
+    deps = [
+        "//include:spsc_queue",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "test_ring_buffer",
+    srcs = ["test_ring_buffer.cpp"],
+    deps = [
+        "//include:ring_buffer",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "test_normalized_message",
+    srcs = ["test_normalized_message.cpp"],
+    deps = [
+        "//include:normalized_message",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "test_memory_pool",
+    srcs = ["test_memory_pool.cpp"],
+    deps = [
+        "//src:memory_pool",
+        "//src:types",
+        "@googletest//:gtest_main",
+    ],
+)
+
+# All tests
+test_suite(
+    name = "all_tests",
+    tests = [
+        ":test_spsc_queue",
+        ":test_ring_buffer",
+        ":test_normalized_message",
+        ":test_memory_pool",
+    ],
+)
+
+# Benchmark binary
+cc_binary(
+    name = "benchmark",
+    srcs = ["benchmark.cpp"],
+    deps = [
+        "//include:spsc_queue",
+        "//include:ring_buffer",
+        "//include:normalized_message",
+    ],
+)

@@ -1,0 +1,35 @@
+package(default_visibility = ["//visibility:public"])
+
+# Recovery client tool
+cc_binary(
+    name = "recovery_client",
+    srcs = ["recovery_client.cpp"],
+    deps = ["//include:mdh"],
+)
+
+# Multicast consumer tool
+cc_binary(
+    name = "multicast_consumer",
+    srcs = ["multicast_consumer.cpp"],
+    deps = ["//include:mdh"],
+)
+
+# Observability demo
+cc_binary(
+    name = "observability_demo",
+    srcs = ["observability_demo.cpp"],
+    deps = [
+        "//src/observability:metrics_collector",
+        "//src/observability:prometheus_server",
+    ],
+)
+
+# All tools
+filegroup(
+    name = "tools",
+    srcs = [
+        ":recovery_client",
+        ":multicast_consumer",
+        ":observability_demo",
+    ],
+)

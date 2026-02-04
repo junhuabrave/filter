@@ -1,0 +1,144 @@
+package(default_visibility = ["//visibility:public"])
+
+# ============================================================================
+# HEADERS - All header libraries
+# ============================================================================
+
+# Core types
+cc_library(
+    name = "types",
+    hdrs = ["include/core/types.h"],
+    strip_include_prefix = "include",
+)
+
+# Utils
+cc_library(
+    name = "spsc_queue",
+    hdrs = ["include/utils/spsc_queue.h"],
+    strip_include_prefix = "include",
+    deps = [":types"],
+)
+
+cc_library(
+    name = "ring_buffer",
+    hdrs = ["include/utils/ring_buffer.h"],
+    strip_include_prefix = "include",
+    deps = [":types"],
+)
+
+cc_library(
+    name = "memory_pool",
+    hdrs = ["include/utils/memory_pool.h"],
+    strip_include_prefix = "include",
+    deps = [":types"],
+)
+
+# SBE
+cc_library(
+    name = "normalized_message",
+    hdrs = ["include/sbe/normalized_message.h"],
+    strip_include_prefix = "include",
+    deps = [":types"],
+)
+
+# Protocol
+cc_library(
+    name = "protocol_parser",
+    hdrs = ["include/protocol/protocol_parser.h"],
+    strip_include_prefix = "include",
+    deps = [":types", ":normalized_message"],
+)
+
+# Exchange
+cc_library(
+    name = "exchange_plugin",
+    hdrs = ["include/exchange/exchange_plugin.h"],
+    strip_include_prefix = "include",
+    deps = [":types", ":protocol_parser", ":exchange_session"],
+)
+
+cc_library(
+    name = "exchange_session",
+    hdrs = ["include/exchange/exchange_session.h"],
+    strip_include_prefix = "include",
+    deps = [":types"],
+)
+
+# Transport
+cc_library(
+    name = "multicast_publisher",
+    hdrs = ["include/transport/multicast_publisher.h"],
+    strip_include_prefix = "include",
+    deps = [":types", ":normalized_message", ":spsc_queue"],
+)
+
+# Recovery
+cc_library(
+    name = "recovery_server",
+    hdrs = ["include/recovery/recovery_server.h"],
+    strip_include_prefix = "include",
+    deps = [":types", ":ring_buffer"],
+)
+
+# Feed Handler
+cc_library(
+    name = "feed_handler",
+    hdrs = ["include/core/feed_handler.h"],
+    strip_include_prefix = "include",
+    deps = [
+        ":types",
+        ":exchange_session",
+        ":protocol_parser",
+        ":normalized_message",
+        ":multicast_publisher",
+        ":recovery_server",
+        ":ring_buffer",
+        ":spsc_queue",
+        ":metrics_collector",
+        ":prometheus_server",
+    ],
+)
+
+# Observability headers
+cc_library(
+    name = "prometheus_server",
+    hdrs = ["include/observability/prometheus_server.h"],
+    strip_include_prefix = "include",
+)
+
+cc_library(
+    name = "metrics_collector",
+    hdrs = ["include/observability/metrics_collector.h"],
+    strip_include_prefix = "include",
+    deps = [":prometheus_server"],
+)
+
+# ============================================================================
+# IMPLEMENTATIONS
+# ============================================================================
+
+# NYSE Exchange plugin
+cc_library(
+    name = "nyse_plugin",
+    srcs = ["exchange/nyse_plugin.cpp"],
+    deps = [":feed_handler", ":exchange_plugin"],
+    alwayslink = True,
+)
+
+# All exchange plugins
+cc_library(
+    name = "exchanges",
+    deps = [":nyse_plugin"],
+)
+
+# Main executable
+cc_binary(
+    name = "mdh",
+    srcs = ["main.cpp"],
+    deps = [
+        ":feed_handler",
+        ":exchanges",
+        "//src/observability:metrics_collector",
+        "//src/observability:prometheus_server",
+    ],
+)

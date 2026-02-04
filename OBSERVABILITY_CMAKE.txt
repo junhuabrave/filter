@@ -1,0 +1,30 @@
+# CMakeLists.txt - Observability Integration
+
+# Add observability library target
+add_library(feed_handler_observability
+    src/observability/metrics_collector.cpp
+)
+
+target_include_directories(feed_handler_observability
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(feed_handler_observability
+    PRIVATE
+        # OpenTelemetry SDK (optional for gRPC export)
+        # opentelemetry-cpp::metrics
+        # opentelemetry-cpp::otlp_exporter_grpc
+)
+
+# Link observability into main library
+target_link_libraries(feed_handler_core
+    PRIVATE
+        feed_handler_observability
+)
+
+# Example: Link into test executables
+target_link_libraries(feed_handler_tests
+    PRIVATE
+        feed_handler_observability
+)

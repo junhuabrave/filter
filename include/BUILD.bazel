@@ -1,0 +1,102 @@
+package(default_visibility = ["//visibility:public"])
+
+# All headers as a single library with proper include path
+cc_library(
+    name = "mdh",
+    hdrs = glob(["**/*.h"]),
+    includes = ["."],
+)
+
+# Individual targets for fine-grained deps
+cc_library(
+    name = "types",
+    hdrs = ["core/types.h"],
+    includes = ["."],
+)
+
+cc_library(
+    name = "spsc_queue",
+    hdrs = ["utils/spsc_queue.h"],
+    includes = ["."],
+    deps = [":types"],
+)
+
+cc_library(
+    name = "ring_buffer",
+    hdrs = ["utils/ring_buffer.h"],
+    includes = ["."],
+    deps = [":types"],
+)
+
+cc_library(
+    name = "normalized_message",
+    hdrs = ["sbe/normalized_message.h"],
+    includes = ["."],
+    deps = [":types"],
+)
+
+cc_library(
+    name = "protocol_parser",
+    hdrs = ["protocol/protocol_parser.h"],
+    includes = ["."],
+    deps = [
+        ":types",
+        ":normalized_message",
+    ],
+)
+
+cc_library(
+    name = "exchange_session",
+    hdrs = ["exchange/exchange_session.h"],
+    includes = ["."],
+    deps = [":types"],
+)
+
+cc_library(
+    name = "exchange_plugin",
+    hdrs = ["exchange/exchange_plugin.h"],
+    includes = ["."],
+    deps = [
+        ":exchange_session",
+        ":protocol_parser",
+    ],
+)
+
+cc_library(
+    name = "multicast_publisher",
+    hdrs = ["transport/multicast_publisher.h"],
+    includes = ["."],
+    deps = [
+        ":types",
+        ":normalized_message",
+        ":spsc_queue",
+    ],
+)
+
+cc_library(
+    name = "recovery_server",
+    hdrs = ["recovery/recovery_server.h"],
+    includes = ["."],
+    deps = [
+        ":types",
+        ":ring_buffer",
+    ],
+)
+
+cc_library(
+    name = "feed_handler",
+    hdrs = ["core/feed_handler.h"],
+    includes = ["."],
+    deps = [
+        ":types",
+        ":exchange_session",
+        ":protocol_parser",
+        ":normalized_message",
+        ":multicast_publisher",
+        ":recovery_server",
+        ":ring_buffer",
+        ":spsc_queue",
+    ],
+)
+
+

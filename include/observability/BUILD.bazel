@@ -1,0 +1,15 @@
+package(default_visibility = ["//visibility:public"])
+
+# Headers only - no implementations here
+cc_library(
+    name = "prometheus_server_headers",
+    hdrs = ["prometheus_server.h"],
+    includes = ["."],
+)
+
+cc_library(
+    name = "metrics_collector_headers",
+    hdrs = ["metrics_collector.h"],
+    includes = ["."],
+    deps = [":prometheus_server_headers"],
+)
