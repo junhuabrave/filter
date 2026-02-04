@@ -82,12 +82,15 @@ public:
 
 class MemoryPool;  // Forward declaration
 
-struct PooledBuffer {
-    uint8_t* data{nullptr};           // Pointer to actual data
-    size_t capacity{0};               // Total buffer capacity
-    size_t size{0};                   // Current used size
-    MemoryPool* pool{nullptr};        // Owning pool (for return)
-    uint32_t sizeClass{0};            // Which size class this belongs to
+// Cache-line aligned buffer metadata to prevent false sharing
+struct alignas(64) PooledBuffer {
+    uint8_t* data{nullptr};           // Pointer to actual data (8 bytes)
+    size_t capacity{0};               // Total buffer capacity (8 bytes)
+    size_t size{0};                   // Current used size (8 bytes)
+    MemoryPool* pool{nullptr};        // Owning pool (for return) (8 bytes)
+    uint32_t sizeClass{0};            // Which size class this belongs to (4 bytes)
+    uint32_t _pad0{0};                // Padding (4 bytes)
+    char _pad1[24];                   // Pad to 64 bytes total
     
     // Convenience accessors
     template<typename T>
@@ -135,25 +138,25 @@ public:
     }
 
 private:
-    struct alignas(64) SizeClassPool {
-        // Pre-allocated buffer storage
+    static constexpr uint32_t END_MARKER = UINT32_MAX;
+    
+    struct SizeClassPool {
+        // === Cold data (rarely accessed after init) ===
         std::unique_ptr<uint8_t[]> storage;
+        std::unique_ptr<std::atomic<uint32_t>[]> freeNext;
+        std::unique_ptr<PooledBuffer[]> buffers;
         size_t bufferSize{0};
         size_t numBuffers{0};
         
-        // Free list of available buffers (indices into storage)
-        std::atomic<uint32_t> freeHead{END_MARKER};  // Initially empty
-        std::unique_ptr<std::atomic<uint32_t>[]> freeNext;
+        // === Hot data - each on its own cache line ===
         
-        // Buffer metadata
-        std::unique_ptr<PooledBuffer[]> buffers;
+        // Free list head - heavily contended
+        alignas(64) std::atomic<uint32_t> freeHead{END_MARKER};
         
-        // Stats
-        std::atomic<uint64_t> allocations{0};
+        // Stats - updated atomically, separate cache line
+        alignas(64) std::atomic<uint64_t> allocations{0};
         std::atomic<uint64_t> releases{0};
         std::atomic<uint64_t> exhausted{0};
-        
-        static constexpr uint32_t END_MARKER = UINT32_MAX;
         
         void init(size_t bufSize, size_t count, MemoryPool* pool, uint32_t sizeClass) {
             if (count == 0) return;
@@ -223,6 +226,9 @@ private:
     
     std::array<SizeClassPool, NUM_SIZE_CLASSES> pools_;
     
+    // Cross-thread return lists (heap-allocated to avoid stack overflow)
+    std::unique_ptr<std::array<MPSCFreeList<PooledBuffer>, NUM_SIZE_CLASSES>> returnLists_;
+    
 public:
     struct Config {
         // Number of buffers per size class
@@ -243,7 +249,9 @@ public:
         }} {}
     };
     
-    explicit MemoryPool(const Config& config = {}) {
+    explicit MemoryPool(const Config& config = {}) 
+        : returnLists_(std::make_unique<std::array<MPSCFreeList<PooledBuffer>, NUM_SIZE_CLASSES>>()) 
+    {
         for (size_t i = 0; i < NUM_SIZE_CLASSES; ++i) {
             pools_[i].init(getClassSize(i), config.buffersPerClass[i], this, static_cast<uint32_t>(i));
         }
@@ -256,6 +264,15 @@ public:
         }
         
         size_t sizeClass = getSizeClass(size);
+        
+        // First, try to reclaim from cross-thread return list
+        if (returnLists_) {
+            if (PooledBuffer* buf = (*returnLists_)[sizeClass].pop()) {
+                buf->size = 0;
+                return buf;
+            }
+        }
+        
         return pools_[sizeClass].allocate();
     }
     
@@ -265,9 +282,10 @@ public:
         pools_[buf->sizeClass].release(buf);
     }
     
-    // Cross-thread return (same as release for now - could add MPSC queue later)
+    // Cross-thread return (uses MPSC queue for thread-safety)
     void releaseFromOtherThread(PooledBuffer* buf) {
-        release(buf);
+        if (!buf || !returnLists_) return;
+        (*returnLists_)[buf->sizeClass].push(buf);
     }
     
     // Stats
